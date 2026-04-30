@@ -1,0 +1,74 @@
+import streamlit as st
+import pandas as pd
+
+st.set_page_config(page_title="Chicago Traffic Dashboard", layout="wide")
+
+st.title("🚦 Chicago Traffic Monitoring Dashboard")
+st.write("Analysis of historical Chicago traffic data with basic data cleaning and congestion insights.")
+
+# Load data
+df = pd.read_csv("data/sample.csv")
+
+# Convert data types
+df["last_update"] = pd.to_datetime(df["last_update"], errors="coerce")
+df["segment_id"] = pd.to_numeric(df["segment_id"], errors="coerce")
+df["bus_count"] = pd.to_numeric(df["bus_count"], errors="coerce")
+df["msg_count"] = pd.to_numeric(df["msg_count"], errors="coerce")
+df["traffic"] = pd.to_numeric(df["traffic"], errors="coerce")
+
+# Cleaning steps
+df = df[df["traffic"] >= 0]   # remove invalid traffic values
+df = df.dropna()              # remove missing values
+df = df.drop_duplicates()     # remove duplicate rows
+df = df[df["traffic"] <= 100] # remove extreme outliers
+
+# KPI metrics
+st.subheader("📊 Key Metrics")
+
+col1, col2, col3, col4 = st.columns(4)
+col1.metric("Total Valid Records", len(df))
+col2.metric("Average Traffic", round(df["traffic"].mean(), 2))
+col3.metric("Average Bus Count", round(df["bus_count"].mean(), 2))
+col4.metric("Congested Records", len(df[df["traffic"] < 15]))
+
+# Data preview
+st.subheader("📄 Cleaned Data Preview")
+st.dataframe(df.head(20))
+
+# Traffic distribution
+st.subheader("📈 Traffic Distribution")
+traffic_counts = df["traffic"].value_counts().sort_index()
+st.bar_chart(traffic_counts)
+
+# Most congested segments
+st.subheader("🚨 Top 10 Most Congested Segments")
+most_congested_segments = (
+    df.groupby("segment_id")["traffic"]
+    .mean()
+    .sort_values()
+    .head(10)
+)
+st.bar_chart(most_congested_segments)
+
+# Busiest segments
+st.subheader("🚗 Top 10 Busiest Segments by Message Count")
+busiest_segments = (
+    df.groupby("segment_id")["msg_count"]
+    .sum()
+    .sort_values(ascending=False)
+    .head(10)
+)
+st.bar_chart(busiest_segments)
+
+# Optional filter by segment
+st.subheader("🔎 Explore a Specific Segment")
+segment_list = sorted(df["segment_id"].dropna().unique())
+selected_segment = st.selectbox("Select a segment ID", segment_list)
+
+filtered_df = df[df["segment_id"] == selected_segment]
+
+st.write(f"Showing records for segment {int(selected_segment)}")
+st.dataframe(filtered_df.head(20))
+
+st.subheader("Traffic Values for Selected Segment")
+st.line_chart(filtered_df.set_index("last_update")["traffic"])
